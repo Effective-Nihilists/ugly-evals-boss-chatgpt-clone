@@ -12,6 +12,7 @@ export const TodoSchema = z.object({
 export type Todo = InferDocType<typeof TodoSchema>;
 
 export const ConversationSchema = z.object({
+  userId: z.string(),
   type: z.string().default('ai-chat'),
   title: z.string().default(''),
 });

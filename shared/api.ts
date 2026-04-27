@@ -17,6 +17,31 @@ export const requests = defineRequests({
     output: z.object({ ok: z.boolean() }),
   }),
 
+  // Chat — conversation management
+  createConversation: authReq({
+    input: z.object({ title: z.string().max(200).optional() }),
+    output: z.object({ id: z.string() }),
+  }),
+
+  listConversations: authReq({
+    input: z.object({}),
+    output: z.object({
+      conversations: z.array(z.object({ id: z.string(), title: z.string(), created: z.number() })),
+    }),
+  }),
+
+  getConversationMessages: authReq({
+    input: z.object({ conversationId: z.string() }),
+    output: z.object({
+      messages: z.array(z.object({ id: z.string(), userId: z.string(), text: z.string(), created: z.number() })),
+    }),
+  }),
+
+  deleteConversation: authReq({
+    input: z.object({ conversationId: z.string() }),
+    output: z.object({ ok: z.boolean() }),
+  }),
+
   // Push notification test — send a push via ugly.bot
   sendPush: authReq({
     input: z.object({

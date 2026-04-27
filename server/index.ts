@@ -16,7 +16,7 @@ import { enableCollab } from 'ugly-app/collab/server';
 import type { CronHandlers } from 'ugly-app/shared';
 import { dbDefaults } from 'ugly-app/shared';
 import { messages, requests } from '../shared/api';
-import type { Todo } from '../shared/collections';
+import type { Conversation, Todo } from '../shared/collections';
 import { collections } from '../shared/collections';
 import { cronTasks } from '../shared/cron';
 import { experiments } from '../shared/experiments';
@@ -111,6 +111,51 @@ const app = createApp(
 
     sendTestEmail: async (_userId, { userId, subject, html, id }) => {
       await emailSend({ userId, subject, html, id });
+      return { ok: true };
+    },
+
+    createConversation: async (userId, { title }) => {
+      const _id = crypto.randomUUID();
+      const conversation: Conversation = { _id, userId, type: 'ai-chat', title: title ?? '', ...dbDefaults() };
+      await app.db.setDoc(collections.conversation, conversation);
+      return { id: _id };
+    },
+
+    listConversations: async (userId) => {
+      type ConvRow = { data: { _id: string; title: string; created: number } };
+      const result = await pgQuery(
+        `SELECT data FROM docs_conversation WHERE data->>'userId' = $1 ORDER BY (data->'created')::bigint DESC`,
+        [userId],
+      );
+      const conversations = (result.rows as ConvRow[]).map((row) => ({
+        id: row.data._id,
+        title: row.data.title,
+        created: row.data.created,
+      }));
+      return { conversations };
+    },
+
+    getConversationMessages: async (userId, { conversationId }) => {
+      const conv = await app.db.getDoc(collections.conversation, conversationId);
+      if (!conv || conv.userId !== userId) throw new Error('Conversation not found');
+      type MsgRow = { data: { _id: string; userId: string; text: string; created: number } };
+      const result = await pgQuery(
+        `SELECT data FROM docs_message WHERE data->>'conversationId' = $1 ORDER BY (data->'created')::bigint ASC`,
+        [conversationId],
+      );
+      const messages = (result.rows as MsgRow[]).map((row) => ({
+        id: row.data._id,
+        userId: row.data.userId,
+        text: row.data.text,
+        created: row.data.created,
+      }));
+      return { messages };
+    },
+
+    deleteConversation: async (userId, { conversationId }) => {
+      const conv = await app.db.getDoc(collections.conversation, conversationId);
+      if (!conv || conv.userId !== userId) throw new Error('Conversation not found');
+      await app.db.deleteDoc(collections.conversation, conversationId);
       return { ok: true };
     },
   } satisfies RequestHandlers<typeof requests>,
