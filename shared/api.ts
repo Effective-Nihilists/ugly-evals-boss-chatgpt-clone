@@ -74,6 +74,23 @@ export const requests = defineRequests({
     output: z.object({ ok: z.boolean() }),
   }),
 
+  // Chat — conversation management
+  listConversations: authReq({
+    input: z.object({}),
+    output: z.object({ conversations: z.array(z.object({
+      _id: z.string(),
+      type: z.string(),
+      title: z.string(),
+      created: z.number(),
+      updated: z.number(),
+    })) }),
+  }),
+
+  createConversation: authReq({
+    input: z.object({}),
+    output: z.object({ id: z.string() }),
+  }),
+
   // Feedback test — records a feedback entry through the data-proxy capture
   // path so devTunnelId is stamped from the project's JWT (matches what
   // `ugly-app feedback:dev` filters on).

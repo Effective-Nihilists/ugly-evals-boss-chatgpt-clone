@@ -15,8 +15,14 @@ import { enableConversations } from 'ugly-app/conversation/server';
 import { enableCollab } from 'ugly-app/collab/server';
 import type { CronHandlers } from 'ugly-app/shared';
 import { dbDefaults } from 'ugly-app/shared';
+import {
+  conversationCreate,
+  conversationGet,
+  conversationSearch,
+  conversationMessageCreate,
+} from 'ugly-app/conversation/server';
 import { messages, requests } from '../shared/api';
-import type { Todo } from '../shared/collections';
+import type { Todo, Conversation } from '../shared/collections';
 import { collections } from '../shared/collections';
 import { cronTasks } from '../shared/cron';
 import { experiments } from '../shared/experiments';
@@ -107,6 +113,32 @@ const app = createApp(
     triggerTestFeedback: async (userId, { type, description }) => {
       await recordFeedback({ type, description, userId });
       return { ok: true };
+    },
+
+    listConversations: async (userId) => {
+      const { rows } = await pgQuery(
+        `SELECT _id, data FROM docs_conversation WHERE data->>'userId' = $1 ORDER BY (data->>'updated')::bigint DESC`,
+        [userId],
+      );
+      return {
+        conversations: rows.map((r: { _id: string; data: Record<string, unknown> }) => ({
+          _id: r._id,
+          type: r.data.type as string,
+          title: r.data.title as string,
+          created: r.data.created as number,
+          updated: r.data.updated as number,
+        })),
+      };
+    },
+
+    createConversation: async (userId) => {
+      const _id = crypto.randomUUID();
+      const now = Date.now();
+      await pgQuery(
+        `INSERT INTO docs_conversation (_id, data) VALUES ($1, $2)`,
+        [_id, JSON.stringify({ userId, type: 'ai-chat', title: 'New conversation', created: now, updated: now })],
+      );
+      return { id: _id };
     },
 
     sendTestEmail: async (_userId, { userId, subject, html, id }) => {
