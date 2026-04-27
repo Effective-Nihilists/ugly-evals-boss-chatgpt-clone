@@ -90,6 +90,28 @@ export const requests = defineRequests({
   //   input: z.object({ id: z.string() }),
   //   output: z.object({ data: z.string() }),
   // }),
+
+  // Chat endpoints
+  listChatConversations: authReq({
+    input: z.object({}),
+    output: z.object({ conversations: z.array(z.object({ id: z.string(), title: z.string(), updated: z.number() })) }),
+  }),
+
+  createChatConversation: authReq({
+    input: z.object({ title: z.string().optional() }),
+    output: z.object({ id: z.string() }),
+  }),
+
+  getChatMessages: authReq({
+    input: z.object({ conversationId: z.string() }),
+    output: z.object({ messages: z.array(z.object({ id: z.string(), role: z.enum(['user', 'assistant']), text: z.string(), created: z.number() })) }),
+  }),
+
+  sendChatMessage: authReq({
+    input: z.object({ conversationId: z.string(), text: z.string().min(1).max(4000) }),
+    output: z.object({ messageId: z.string() }),
+    rateLimit: { max: 30, window: 60 },
+  }),
 });
 
 export const messages = defineMessages({

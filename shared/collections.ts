@@ -24,6 +24,19 @@ export const MessageSchema = z.object({
 });
 export type Message = InferDocType<typeof MessageSchema>;
 
+export const ChatConversationSchema = z.object({
+  userId: z.string(),
+  title: z.string().default('New Chat'),
+});
+export type ChatConversation = InferDocType<typeof ChatConversationSchema>;
+
+export const ChatMessageSchema = z.object({
+  conversationId: z.string(),
+  role: z.enum(['user', 'assistant']),
+  text: z.string(),
+});
+export type ChatMessage = InferDocType<typeof ChatMessageSchema>;
+
 export const CollabDocSchema = z.object({
   yjsState: z.string(),
   serialized: z.string().nullable(),
@@ -58,6 +71,14 @@ export const collections = defineCollections({
   collabDoc: {
     schema: CollabDocSchema,
     meta: { cache: false, trackable: false, public: false, cascadeFrom: null },
+  },
+  chatConversation: {
+    schema: ChatConversationSchema,
+    meta: { cache: false, trackable: true, public: false, cascadeFrom: null, trackKeys: ['userId'] },
+  },
+  chatMessage: {
+    schema: ChatMessageSchema,
+    meta: { cache: false, trackable: true, public: false, cascadeFrom: 'chatConversation', trackKeys: ['conversationId'] },
   },
 });
 
