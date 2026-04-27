@@ -16,7 +16,7 @@ import { enableCollab } from 'ugly-app/collab/server';
 import type { CronHandlers } from 'ugly-app/shared';
 import { dbDefaults } from 'ugly-app/shared';
 import { messages, requests } from '../shared/api';
-import type { Todo } from '../shared/collections';
+import type { Conversation, Todo } from '../shared/collections';
 import { collections } from '../shared/collections';
 import { cronTasks } from '../shared/cron';
 import { experiments } from '../shared/experiments';
@@ -111,6 +111,31 @@ const app = createApp(
 
     sendTestEmail: async (_userId, { userId, subject, html, id }) => {
       await emailSend({ userId, subject, html, id });
+      return { ok: true };
+    },
+
+    listConversations: async (userId) => {
+      const docs = await app.db.getDocs(collections.conversation, { userId }, { sort: { created: -1 } });
+      return {
+        conversations: docs.map((d) => ({
+          _id: d._id as string,
+          title: d.title as string,
+          created: d.created instanceof Date ? d.created.getTime() : (d.created as number),
+        })),
+      };
+    },
+
+    createConversation: async (userId, { title }) => {
+      const _id = crypto.randomUUID();
+      const conversation: Conversation = { _id, userId, type: 'ai-chat', title, ...dbDefaults() };
+      await app.db.setDoc(collections.conversation, conversation);
+      return { conversationId: _id };
+    },
+
+    deleteConversation: async (userId, { conversationId }) => {
+      const conv = await app.db.getDoc(collections.conversation, conversationId);
+      if (!conv || conv.userId !== userId) throw new Error('Conversation not found');
+      await app.db.deleteDoc(collections.conversation, conversationId);
       return { ok: true };
     },
   } satisfies RequestHandlers<typeof requests>,

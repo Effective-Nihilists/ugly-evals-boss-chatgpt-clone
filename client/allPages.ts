@@ -36,4 +36,5 @@ export const allPages = {
   ['test/worker']: lazyPage(() => import('./pages/WorkerTestPage')),
   ['test/strings']: lazyPage(() => import('./pages/StringsTestPage')),
   ['test/safe-area']: lazyPage(() => import('./pages/SafeAreaTestPage')),
+  ['chat']: lazyPage(() => import('./pages/ChatPage')),
 } satisfies PageMap<AppPages>;

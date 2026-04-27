@@ -1,6 +1,24 @@
 import { authReq, defineMessages, defineRequests, frameworkMessages, frameworkRequests, z } from 'ugly-app/shared';
 
 export const requests = defineRequests({
+  // Chat — conversation management
+  listConversations: authReq({
+    input: z.object({}),
+    output: z.object({
+      conversations: z.array(z.object({ _id: z.string(), title: z.string(), created: z.number() })),
+    }),
+  }),
+
+  createConversation: authReq({
+    input: z.object({ title: z.string().min(1).max(200) }),
+    output: z.object({ conversationId: z.string() }),
+  }),
+
+  deleteConversation: authReq({
+    input: z.object({ conversationId: z.string() }),
+    output: z.object({ ok: z.boolean() }),
+  }),
+
   // Todo demo — CRUD requests
   createTodo: authReq({
     input: z.object({ text: z.string().min(1).max(500) }),
