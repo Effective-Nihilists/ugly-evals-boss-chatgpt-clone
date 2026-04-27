@@ -12,6 +12,7 @@ export const TodoSchema = z.object({
 export type Todo = InferDocType<typeof TodoSchema>;
 
 export const ConversationSchema = z.object({
+  userId: z.string(),
   type: z.string().default('ai-chat'),
   title: z.string().default(''),
 });
@@ -20,6 +21,7 @@ export type Conversation = InferDocType<typeof ConversationSchema>;
 export const MessageSchema = z.object({
   conversationId: z.string(),
   userId: z.string(),
+  role: z.enum(['user', 'assistant']),
   text: z.string(),
 });
 export type Message = InferDocType<typeof MessageSchema>;
@@ -49,7 +51,7 @@ export const collections = defineCollections({
   },
   conversation: {
     schema: ConversationSchema,
-    meta: { cache: false, trackable: false, public: false, cascadeFrom: null },
+    meta: { cache: false, trackable: false, public: false, cascadeFrom: null, trackKeys: ['userId'] },
   },
   message: {
     schema: MessageSchema,

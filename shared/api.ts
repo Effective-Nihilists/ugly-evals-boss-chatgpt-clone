@@ -90,6 +90,29 @@ export const requests = defineRequests({
   //   input: z.object({ id: z.string() }),
   //   output: z.object({ data: z.string() }),
   // }),
+
+  // Chat — list, create, delete conversations, send messages, load history
+  listConversations: authReq({
+    input: z.object({}),
+    output: z.object({ conversations: z.array(z.object({ id: z.string(), title: z.string(), created: z.number() })) }),
+  }),
+  createConversation: authReq({
+    input: z.object({ title: z.string().min(1).max(200) }),
+    output: z.object({ id: z.string(), title: z.string() }),
+  }),
+  deleteConversation: authReq({
+    input: z.object({ conversationId: z.string() }),
+    output: z.object({ ok: z.boolean() }),
+  }),
+  sendChatMessage: authReq({
+    input: z.object({ conversationId: z.string(), text: z.string().min(1).max(4000) }),
+    output: z.object({ messageId: z.string(), text: z.string() }),
+    rateLimit: { max: 20, window: 60 },
+  }),
+  getMessages: authReq({
+    input: z.object({ conversationId: z.string() }),
+    output: z.object({ messages: z.array(z.object({ id: z.string(), role: z.enum(['user', 'assistant']), text: z.string(), created: z.number() })) }),
+  }),
 });
 
 export const messages = defineMessages({

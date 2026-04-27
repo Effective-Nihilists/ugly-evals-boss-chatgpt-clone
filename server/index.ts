@@ -7,6 +7,7 @@ import {
   recordFeedback,
   recordPerf,
   uglyBotRequest,
+  textGen,
   type AppConfigurator,
   type InboundEmail,
   type RequestHandlers,
@@ -112,6 +113,46 @@ const app = createApp(
     sendTestEmail: async (_userId, { userId, subject, html, id }) => {
       await emailSend({ userId, subject, html, id });
       return { ok: true };
+    },
+
+    listConversations: async (userId) => {
+      const rows = await app.db.listDocs(collections.conversation, { keys: { userId } });
+      return { conversations: rows.map((c) => ({ id: c._id, title: c.title, created: c.created instanceof Date ? c.created.getTime() : c.created })) };
+    },
+
+    createConversation: async (userId, { title }) => {
+      const _id = crypto.randomUUID();
+      await app.db.setDoc(collections.conversation, { _id, userId, title, type: 'ai-chat', ...dbDefaults() });
+      return { id: _id, title };
+    },
+
+    deleteConversation: async (userId, { conversationId }) => {
+      const conv = await app.db.getDoc(collections.conversation, conversationId);
+      if (!conv || conv.userId !== userId) throw new Error('Not found');
+      await app.db.deleteDoc(collections.conversation, conversationId);
+      return { ok: true };
+    },
+
+    sendChatMessage: async (userId, { conversationId, text }) => {
+      const conv = await app.db.getDoc(collections.conversation, conversationId);
+      if (!conv || conv.userId !== userId) throw new Error('Conversation not found');
+
+      const userMsgId = crypto.randomUUID();
+      await app.db.setDoc(collections.message, { _id: userMsgId, conversationId, userId, text, role: 'user', ...dbDefaults() });
+
+      const messages = await app.db.listDocs(collections.message, { keys: { conversationId } });
+      const history = messages.sort((a, b) => (a.created instanceof Date ? a.created.getTime() : a.created) - (b.created instanceof Date ? b.created.getTime() : b.created));
+
+      const aiText = await textGen(userId)(text, { history: history.map((m) => ({ role: m.role as 'user' | 'assistant', content: m.text })) });
+
+      const aiMsgId = crypto.randomUUID();
+      await app.db.setDoc(collections.message, { _id: aiMsgId, conversationId, userId, text: aiText, role: 'assistant', ...dbDefaults() });
+      return { messageId: aiMsgId, text: aiText };
+    },
+
+    getMessages: async (_userId, { conversationId }) => {
+      const rows = await app.db.listDocs(collections.message, { keys: { conversationId } });
+      return { messages: rows.map((m) => ({ id: m._id, role: m.role as 'user' | 'assistant', text: m.text, created: m.created instanceof Date ? m.created.getTime() : m.created })) };
     },
   } satisfies RequestHandlers<typeof requests>,
   collections,
