@@ -43,6 +43,17 @@ export const requests = defineRequests({
     rateLimit: { max: 5, window: 60 },
   }),
 
+  // Chat — conversation management
+  createConversation: authReq({
+    input: z.object({ title: z.string().max(200).optional() }),
+    output: z.object({ id: z.string() }),
+  }),
+
+  deleteConversation: authReq({
+    input: z.object({ conversationId: z.string() }),
+    output: z.object({ ok: z.boolean() }),
+  }),
+
   // Error test — intentionally throws to test error capture
   triggerTestError: authReq({
     input: z.object({ message: z.string().optional() }),
