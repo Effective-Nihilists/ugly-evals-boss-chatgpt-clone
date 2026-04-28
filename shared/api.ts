@@ -85,6 +85,48 @@ export const requests = defineRequests({
     output: z.object({ ok: z.boolean() }),
   }),
 
+  // ─── Chat (ChatGPT-like AI chat) ─────────────────────────────────────────
+  listChats: authReq({
+    input: z.object({}),
+    output: z.object({
+      chats: z.array(z.object({
+        id: z.string(),
+        title: z.string(),
+        updated: z.number(),
+      })),
+    }),
+  }),
+
+  createChat: authReq({
+    input: z.object({ title: z.string().max(200).optional() }),
+    output: z.object({ id: z.string() }),
+  }),
+
+  listChatMessages: authReq({
+    input: z.object({ chatId: z.string() }),
+    output: z.object({
+      messages: z.array(z.object({
+        id: z.string(),
+        role: z.enum(['user', 'assistant']),
+        text: z.string(),
+        created: z.number(),
+      })),
+    }),
+  }),
+
+  sendMessage: authReq({
+    input: z.object({
+      chatId: z.string(),
+      text: z.string().min(1).max(8000),
+    }),
+    output: z.object({
+      userMessageId: z.string(),
+      assistantMessageId: z.string(),
+      reply: z.string(),
+    }),
+    rateLimit: { max: 20, window: 60 },
+  }),
+
   // Example: public request — userId is string | null
   // getPublicData: req({
   //   input: z.object({ id: z.string() }),

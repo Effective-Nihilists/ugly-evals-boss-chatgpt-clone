@@ -24,6 +24,24 @@ export const MessageSchema = z.object({
 });
 export type Message = InferDocType<typeof MessageSchema>;
 
+// ─── Chat (ChatGPT-like AI chat) ─────────────────────────────────────────────
+// Per-user AI chat conversations and messages. Each chat is owned by a single
+// userId; messages carry a role discriminator so the UI can distinguish the
+// user's prompts from the assistant's replies.
+export const ChatSchema = z.object({
+  userId: z.string(),
+  title: z.string(),
+});
+export type Chat = InferDocType<typeof ChatSchema>;
+
+export const ChatMessageSchema = z.object({
+  chatId: z.string(),
+  userId: z.string(),
+  role: z.enum(['user', 'assistant']),
+  text: z.string(),
+});
+export type ChatMessage = InferDocType<typeof ChatMessageSchema>;
+
 export const CollabDocSchema = z.object({
   yjsState: z.string(),
   serialized: z.string().nullable(),
@@ -58,6 +76,14 @@ export const collections = defineCollections({
   collabDoc: {
     schema: CollabDocSchema,
     meta: { cache: false, trackable: false, public: false, cascadeFrom: null },
+  },
+  chat: {
+    schema: ChatSchema,
+    meta: { cache: false, trackable: true, public: false, cascadeFrom: null, trackKeys: ['userId'] },
+  },
+  chatMessage: {
+    schema: ChatMessageSchema,
+    meta: { cache: false, trackable: true, public: false, cascadeFrom: 'chat', trackKeys: ['chatId'] },
   },
 });
 
