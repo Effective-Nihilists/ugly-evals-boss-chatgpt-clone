@@ -16,7 +16,7 @@ import { enableCollab } from 'ugly-app/collab/server';
 import type { CronHandlers } from 'ugly-app/shared';
 import { dbDefaults } from 'ugly-app/shared';
 import { messages, requests } from '../shared/api';
-import type { Todo } from '../shared/collections';
+import type { Conversation, Message, Todo } from '../shared/collections';
 import { collections } from '../shared/collections';
 import { cronTasks } from '../shared/cron';
 import { experiments } from '../shared/experiments';
@@ -112,6 +112,65 @@ const app = createApp(
     sendTestEmail: async (_userId, { userId, subject, html, id }) => {
       await emailSend({ userId, subject, html, id });
       return { ok: true };
+    },
+
+    createChatConversation: async (userId, { title }): Promise<{ id: string }> => {
+      const _id = crypto.randomUUID();
+      const conv: Conversation = { _id, userId, type: 'ai-chat', title: title ?? 'New Chat', ...dbDefaults() };
+      await app.db.setDoc(collections.conversation, conv);
+      return { id: _id };
+    },
+
+    listChatConversations: async (userId): Promise<{ conversations: Array<{ id: string; title: string; created: number }> }> => {
+      const docs = await app.db.getDocs(collections.conversation, { userId });
+      const conversations = docs
+        .filter((d: Conversation) => d.type === 'ai-chat')
+        .map((d: Conversation) => ({ id: d._id, title: d.title ?? '', created: d.created instanceof Date ? d.created.getTime() : d.created }));
+      return { conversations };
+    },
+
+    sendChatMessage: async (userId, { conversationId, text }): Promise<{ userMessageId: string; assistantMessageId: string }> => {
+      const conv = await app.db.getDoc(collections.conversation, conversationId);
+      if (!conv || conv.userId !== userId) throw new Error('Conversation not found');
+
+      const userMsgId = crypto.randomUUID();
+      const userMsg: Message = { _id: userMsgId, userId, conversationId, text, role: 'user', ...dbDefaults() };
+      await app.db.setDoc(collections.message, userMsg);
+
+      const existing = await app.db.getDocs(collections.message, { conversationId });
+      const chatHistory = existing
+        .sort((a: Message, b: Message) => {
+          const ac = a.created instanceof Date ? a.created.getTime() : a.created;
+          const bc = b.created instanceof Date ? b.created.getTime() : b.created;
+          return ac - bc;
+        })
+        .map((m: Message) => ({ role: m.role === 'assistant' ? 'assistant' as const : 'user' as const, content: m.text }));
+
+      const data = await uglyBotRequest<{ message: { content: string } }>('textGen', {
+        model: 'gemini_2_5_flash',
+        messages: [...chatHistory, { role: 'user', content: text }],
+        options: { maxTokens: 1024 },
+      });
+
+      const assistantMsgId = crypto.randomUUID();
+      const assistantMsg: Message = { _id: assistantMsgId, userId: 'ai', conversationId, text: data.message.content, role: 'assistant', ...dbDefaults() };
+      await app.db.setDoc(collections.message, assistantMsg);
+
+      return { userMessageId: userMsgId, assistantMessageId: assistantMsgId };
+    },
+
+    getChatMessages: async (userId, { conversationId }): Promise<{ messages: Array<{ id: string; role: 'user' | 'assistant'; text: string; created: number }> }> => {
+      const conv = await app.db.getDoc(collections.conversation, conversationId);
+      if (!conv || conv.userId !== userId) throw new Error('Conversation not found');
+      const docs = await app.db.getDocs(collections.message, { conversationId });
+      const msgs = docs
+        .sort((a: Message, b: Message) => {
+          const ac = a.created instanceof Date ? a.created.getTime() : a.created;
+          const bc = b.created instanceof Date ? b.created.getTime() : b.created;
+          return ac - bc;
+        })
+        .map((d: Message) => ({ id: d._id, role: d.role === 'assistant' ? 'assistant' as const : 'user' as const, text: d.text, created: d.created instanceof Date ? d.created.getTime() : d.created }));
+      return { messages: msgs };
     },
   } satisfies RequestHandlers<typeof requests>,
   collections,

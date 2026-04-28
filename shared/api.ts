@@ -74,6 +74,28 @@ export const requests = defineRequests({
     output: z.object({ ok: z.boolean() }),
   }),
 
+  // Chat — ChatGPT-like conversations with AI replies
+  createChatConversation: authReq({
+    input: z.object({ title: z.string().min(1).max(200).optional() }),
+    output: z.object({ id: z.string() }),
+  }),
+
+  listChatConversations: authReq({
+    input: z.object({}),
+    output: z.object({ conversations: z.array(z.object({ id: z.string(), title: z.string(), created: z.number() })) }),
+  }),
+
+  sendChatMessage: authReq({
+    input: z.object({ conversationId: z.string(), text: z.string().min(1).max(10000) }),
+    output: z.object({ userMessageId: z.string(), assistantMessageId: z.string() }),
+    rateLimit: { max: 30, window: 60 },
+  }),
+
+  getChatMessages: authReq({
+    input: z.object({ conversationId: z.string() }),
+    output: z.object({ messages: z.array(z.object({ id: z.string(), role: z.enum(['user', 'assistant']), text: z.string(), created: z.number() })) }),
+  }),
+
   // Feedback test — records a feedback entry through the data-proxy capture
   // path so devTunnelId is stamped from the project's JWT (matches what
   // `ugly-app feedback:dev` filters on).

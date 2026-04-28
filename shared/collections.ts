@@ -12,6 +12,7 @@ export const TodoSchema = z.object({
 export type Todo = InferDocType<typeof TodoSchema>;
 
 export const ConversationSchema = z.object({
+  userId: z.string(),
   type: z.string().default('ai-chat'),
   title: z.string().default(''),
 });
@@ -21,6 +22,7 @@ export const MessageSchema = z.object({
   conversationId: z.string(),
   userId: z.string(),
   text: z.string(),
+  role: z.enum(['user', 'assistant']).default('user'),
 });
 export type Message = InferDocType<typeof MessageSchema>;
 
